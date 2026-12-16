@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{7A3E4C1B-9F2D-4E8A-B614-1C3D5E7F9A02}</ProjectGuid>
+    <RootNamespace>primordial_reconstructed</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings" />
+  <ImportGroup Label="Shared" />
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <OutDir>$(SolutionDir)build\bin\$(Configuration)\</OutDir>
+    <IntDir>$(SolutionDir)build\obj\$(Configuration)\</IntDir>
+    <TargetName>primordial_client</TargetName>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <OutDir>$(SolutionDir)build\bin\$(Configuration)\</OutDir>
+    <IntDir>$(SolutionDir)build\obj\$(Configuration)\</IntDir>
+    <TargetName>primordial_client</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>WIN32;_DEBUG;PRIMORDIAL_DLL_BUILD;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)third_party\minhook\include;$(ProjectDir)third_party\imgui;$(ProjectDir)third_party\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <FloatingPointModel>Precise</FloatingPointModel>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>user32.lib;gdi32.lib;d3d9.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>WIN32;NDEBUG;PRIMORDIAL_DLL_BUILD;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(ProjectDir)third_party\minhook\include;$(ProjectDir)third_party\imgui;$(ProjectDir)third_party\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <FloatingPointModel>Precise</FloatingPointModel>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>user32.lib;gdi32.lib;d3d9.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="include\primordial\animation\anim_state.hpp" />
+    <ClInclude Include="include\primordial\animation\animation.hpp" />
+    <ClInclude Include="include\primordial\core\types.hpp" />
+    <ClInclude Include="include\primordial\core\registry.hpp" />
+    <ClInclude Include="include\primordial\client\application.hpp" />
+    <ClInclude Include="include\primordial\engine\client_hooks.hpp" />
+    <ClInclude Include="include\primordial\engine\exploits.hpp" />
+    <ClInclude Include="include\primordial\engine\cvar.hpp" />
+    <ClInclude Include="include\primordial\engine\entity_list.hpp" />
+    <ClInclude Include="include\primordial\engine\hooks.hpp" />
+    <ClInclude Include="include\primordial\engine\interfaces.hpp" />
+    <ClInclude Include="include\primordial\engine\netvars.hpp" />
+    <ClInclude Include="include\primordial\engine\pattern_scan.hpp" />
+    <ClInclude Include="include\primordial\engine\player.hpp" />
+    <ClInclude Include="include\primordial\engine\prediction.hpp" />
+    <ClInclude Include="include\primordial\engine\sdk_types.hpp" />
+    <ClInclude Include="include\primordial\engine\trace.hpp" />
+    <ClInclude Include="include\primordial\lagcomp\lagcomp.hpp" />
+    <ClInclude Include="include\primordial\misc\utility.hpp" />
+    <ClInclude Include="include\primordial\movement\movement.hpp" />
+    <ClInclude Include="include\primordial\rage\aimbot.hpp" />
+    <ClInclude Include="include\primordial\rage\anti_aim.hpp" />
+    <ClInclude Include="include\primordial\rage\autowall.hpp" />
+    <ClInclude Include="include\primordial\rage\hitchance.hpp" />
+    <ClInclude Include="include\primordial\rage\hitscan.hpp" />
+    <ClInclude Include="include\primordial\resolver\resolver.hpp" />
+    <ClInclude Include="include\primordial\render\draw_list.hpp" />
+    <ClInclude Include="include\primordial\render\dx9_hooks.hpp" />
+    <ClInclude Include="include\primordial\render\menu_icons_font.hpp" />
+    <ClInclude Include="include\primordial\render\smallest_pixel_ttf.hpp" />
+    <ClInclude Include="include\primordial\ui\checkbox.hpp" />
+    <ClInclude Include="include\primordial\ui\color_textbox_widgets.hpp" />
+    <ClInclude Include="include\primordial\ui\extra_widgets.hpp" />
+    <ClInclude Include="include\primordial\ui\groupbox.hpp" />
+    <ClInclude Include="include\primordial\ui\input.hpp" />
+    <ClInclude Include="include\primordial\ui\menu_bootstrap.hpp" />
+    <ClInclude Include="include\primordial\ui\primordial_config.hpp" />
+    <ClInclude Include="include\primordial\ui\menu_window.hpp" />
+    <ClInclude Include="include\primordial\ui\widgets.hpp" />
+    <ClInclude Include="include\primordial\visuals\visuals.hpp" />
+    <ClInclude Include="third_party\minhook\include\MinHook.h" />
+    <ClInclude Include="third_party\imgui\imgui.h" />
+    <ClInclude Include="third_party\imgui\backends\imgui_impl_dx9.h" />
+    <ClInclude Include="third_party\imgui\backends\imgui_impl_win32.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\animation\animation.cpp" />
+    <ClCompile Include="src\client\application.cpp" />
+    <ClCompile Include="src\client\dll_main.cpp" />
+    <ClCompile Include="src\engine\client_hooks.cpp" />
+    <ClCompile Include="src\engine\exploits.cpp" />
+    <ClCompile Include="src\engine\cvar.cpp" />
+    <ClCompile Include="src\engine\entity_list.cpp" />
+    <ClCompile Include="src\engine\hooks.cpp" />
+    <ClCompile Include="src\engine\interfaces.cpp" />
+    <ClCompile Include="src\engine\netvars.cpp" />
+    <ClCompile Include="src\engine\pattern_scan.cpp" />
+    <ClCompile Include="src\engine\prediction.cpp" />
+    <ClCompile Include="src\engine\trace.cpp" />
+    <ClCompile Include="src\lagcomp\lagcomp.cpp" />
+    <ClCompile Include="src\misc\utility.cpp" />
+    <ClCompile Include="src\movement\movement.cpp" />
+    <ClCompile Include="src\rage\aimbot.cpp" />
+    <ClCompile Include="src\rage\anti_aim.cpp" />
+    <ClCompile Include="src\rage\autowall.cpp" />
+    <ClCompile Include="src\rage\hitchance.cpp" />
+    <ClCompile Include="src\rage\hitscan.cpp" />
+    <ClCompile Include="src\resolver\resolver.cpp" />
+    <ClCompile Include="src\render\draw_list.cpp" />
+    <ClCompile Include="src\render\dx9_hooks.cpp" />
+    <ClCompile Include="src\ui\checkbox.cpp" />
+    <ClCompile Include="src\ui\color_textbox_widgets.cpp" />
+    <ClCompile Include="src\ui\extra_widgets.cpp" />
+    <ClCompile Include="src\ui\groupbox.cpp" />
+    <ClCompile Include="src\ui\input.cpp" />
+    <ClCompile Include="src\ui\menu_bootstrap.cpp" />
+    <ClCompile Include="src\ui\primordial_config.cpp" />
+    <ClCompile Include="src\ui\menu_subtab.cpp" />
+    <ClCompile Include="src\ui\menu_window.cpp" />
+    <ClCompile Include="src\ui\widgets.cpp" />
+    <ClCompile Include="src\visuals\visuals.cpp" />
+    <ClCompile Include="third_party\imgui\imgui.cpp">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_draw.cpp">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_tables.cpp">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_widgets.cpp">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\backends\imgui_impl_dx9.cpp">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\backends\imgui_impl_win32.cpp">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="third_party\minhook\src\buffer.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="third_party\minhook\src\hook.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="third_party\minhook\src\trampoline.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="third_party\minhook\src\hde\hde32.c">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets" />
+</Project>
