@@ -235,15 +235,30 @@ std::vector<std::string> g_spectators;
 ButtonRow* g_row_players_team = nullptr;
 Element* g_players_vis_only = nullptr;
 
-ButtonRow* g_row_desync_stance = nullptr;
+ButtonRow* g_row_desync_stance = nullptr; // State builder profile selection
 struct DesyncStanceControls {
     Checkbox* override_cb{nullptr};
     Combobox* side{nullptr};
     Combobox* default_side{nullptr};
     Slider* left_amt{nullptr};
     Slider* right_amt{nullptr};
+    Slider* yaw_offset{nullptr};
+    Checkbox* add_yaw{nullptr};
+    Slider* add_yaw_left{nullptr};
+    Slider* add_yaw_right{nullptr};
+    Combobox* modifier{nullptr};
+    Slider* degree{nullptr};
+    Combobox* delay_mode{nullptr};
+    Slider* delay{nullptr};
+    Checkbox* delay_range{nullptr};
+    Slider* delay_from{nullptr};
+    Slider* delay_to{nullptr};
+    Checkbox* body_yaw{nullptr};
+    Checkbox* body_jitter{nullptr};
+    Slider* left_limit{nullptr};
+    Slider* right_limit{nullptr};
 };
-std::array<DesyncStanceControls, 3> g_desync_stances{};
+std::array<DesyncStanceControls, 10> g_desync_stances{};
 
 ButtonRow* g_row_models = nullptr;
 Checkbox* g_cb_mdl_enable = nullptr;
@@ -1437,21 +1452,38 @@ void build_full_menu() {
 
     auto& grp_1_0_5 = g_groupboxes.emplace_back("Desync");
     sub_1_0.add_groupbox(&grp_1_0_5, 2);
-    g_row_desync_stance = add_row(&grp_1_0_5, "k313", "Stance", {"Stand", "Move", "Slow Walk"});
-    // Per-stance controls (Stand / Move / Slow Walk) matching primordial.bin loop 0x403EE979..0x403F005F
-    static constexpr std::array<const char*, 3> kDesyncSfx = {"", "_move", "_slow"};
-    static constexpr std::array<const char*, 3> kDesyncOvrKey = {"", "k314", "k314_slow"};
+    g_row_desync_stance = add_row(&grp_1_0_5, "k313", "State", {"Global", "Standing", "Running", "Walking", "Air", "Airc", "Crouch", "Crouching", "Fakelag", "Freestand"});
+    static constexpr std::array<const char*, 10> kDesyncPrefix = {"k", "aa_s1_", "aa_s2_", "aa_s3_", "aa_s4_", "aa_s5_", "aa_s6_", "aa_s7_", "aa_s8_", "aa_s9_"};
     for (std::size_t i = 0; i < g_desync_stances.size(); ++i) {
         auto& st = g_desync_stances[i];
-        const std::string sfx = kDesyncSfx[i];
-        if (i != 0) {
-            st.override_cb = add_cb(&grp_1_0_5, kDesyncOvrKey[i], "Override Stand");
-        }
-        st.side = add_cmb(&grp_1_0_5, ("k315" + sfx).c_str(), "Side",
+        const std::string prefix = kDesyncPrefix[i];
+        if (i != 0) st.override_cb = add_cb(&grp_1_0_5, (prefix + "override").c_str(), "Override Global");
+        const std::string side_key = i == 0 ? "k315" : prefix + "side";
+        const std::string default_key = i == 0 ? "k316" : prefix + "default_side";
+        const std::string left_key = i == 0 ? "k317" : prefix + "left";
+        const std::string right_key = i == 0 ? "k318" : prefix + "right";
+        st.side = add_cmb(&grp_1_0_5, side_key.c_str(), "Side",
                           {"None", "Left", "Right", "Jitter", "Peek Fake", "Peek Real", "Body Sway"});
-        st.default_side = add_cmb(&grp_1_0_5, ("k316" + sfx).c_str(), "Default Side", {"Left", "Right"});
-        st.left_amt = add_sl(&grp_1_0_5, ("k317" + sfx).c_str(), "Left Amount", 0.0f, 100.0f, 100.0f, "%");
-        st.right_amt = add_sl(&grp_1_0_5, ("k318" + sfx).c_str(), "Right Amount", 0.0f, 100.0f, 100.0f, "%");
+        st.default_side = add_cmb(&grp_1_0_5, default_key.c_str(), "Default Side", {"Left", "Right"});
+        st.left_amt = add_sl(&grp_1_0_5, left_key.c_str(), "Left Amount", 0.0f, 100.0f, 100.0f, "%");
+        st.right_amt = add_sl(&grp_1_0_5, right_key.c_str(), "Right Amount", 0.0f, 100.0f, 100.0f, "%");
+        if (i != 0) {
+            st.yaw_offset = add_sl(&grp_1_0_5, (prefix + "yaw").c_str(), "Yaw Offset", -180.0f, 180.0f, 0.0f, " deg");
+            st.add_yaw = add_cb(&grp_1_0_5, (prefix + "add_yaw").c_str(), "Add Yaw Left / Right");
+            st.add_yaw_left = add_sl(&grp_1_0_5, (prefix + "yaw_left").c_str(), "Yaw Left", -180.0f, 180.0f, 0.0f, " deg");
+            st.add_yaw_right = add_sl(&grp_1_0_5, (prefix + "yaw_right").c_str(), "Yaw Right", -180.0f, 180.0f, 0.0f, " deg");
+            st.modifier = add_cmb(&grp_1_0_5, (prefix + "modifier").c_str(), "Modifier", {"Off", "Jitter", "Random", "Ways", "Rotate", "Skitter"});
+            st.degree = add_sl(&grp_1_0_5, (prefix + "degree").c_str(), "Modifier Degree", 0.0f, 180.0f, 0.0f, " deg");
+            st.delay_mode = add_cmb(&grp_1_0_5, (prefix + "delay_mode").c_str(), "Delay Mode", {"Static", "Random", "Fluctuate"});
+            st.delay = add_sl(&grp_1_0_5, (prefix + "delay").c_str(), "Delay", 1.0f, 16.0f, 1.0f, " ticks");
+            st.delay_range = add_cb(&grp_1_0_5, (prefix + "delay_range").c_str(), "Delay Range");
+            st.delay_from = add_sl(&grp_1_0_5, (prefix + "delay_from").c_str(), "Delay From", 1.0f, 16.0f, 1.0f, " ticks");
+            st.delay_to = add_sl(&grp_1_0_5, (prefix + "delay_to").c_str(), "Delay To", 1.0f, 16.0f, 1.0f, " ticks");
+            st.body_yaw = add_cb(&grp_1_0_5, (prefix + "body_yaw").c_str(), "Body Yaw", true);
+            st.body_jitter = add_cb(&grp_1_0_5, (prefix + "body_jitter").c_str(), "Body Yaw Jitter");
+            st.left_limit = add_sl(&grp_1_0_5, (prefix + "left_limit").c_str(), "Body Yaw Left Limit", 0.0f, 60.0f, 60.0f, " deg");
+            st.right_limit = add_sl(&grp_1_0_5, (prefix + "right_limit").c_str(), "Body Yaw Right Limit", 0.0f, 60.0f, 60.0f, " deg");
+        }
     }
     add_cb(&grp_1_0_5, "k319", "Anti Bruteforce");
     add_cmb(&grp_1_0_5, "k320", "On Shot", {"Off", "Opposite", "Same Side", "Random"});
@@ -2771,6 +2803,25 @@ void render_menu(render::DrawListWrapper& dl, float delta_time, float wheel_delt
             if (st.default_side) st.default_side->set_visible(active && (side_idx == 4 || side_idx == 5));
             if (st.left_amt) st.left_amt->set_visible(active);
             if (st.right_amt) st.right_amt->set_visible(active);
+            if (st.yaw_offset) st.yaw_offset->set_visible(active);
+            if (st.add_yaw) st.add_yaw->set_visible(active);
+            const bool add_yaw = active && st.add_yaw && st.add_yaw->checked();
+            if (st.add_yaw_left) st.add_yaw_left->set_visible(add_yaw);
+            if (st.add_yaw_right) st.add_yaw_right->set_visible(add_yaw);
+            if (st.modifier) st.modifier->set_visible(active);
+            const bool has_modifier = active && st.modifier && st.modifier->selected_index() != 0;
+            if (st.degree) st.degree->set_visible(has_modifier);
+            if (st.delay_mode) st.delay_mode->set_visible(has_modifier);
+            if (st.delay) st.delay->set_visible(has_modifier);
+            if (st.delay_range) st.delay_range->set_visible(has_modifier);
+            const bool delay_range = has_modifier && st.delay_range && st.delay_range->checked();
+            if (st.delay_from) st.delay_from->set_visible(delay_range);
+            if (st.delay_to) st.delay_to->set_visible(delay_range);
+            if (st.body_yaw) st.body_yaw->set_visible(active);
+            const bool body_yaw = active && st.body_yaw && st.body_yaw->checked();
+            if (st.body_jitter) st.body_jitter->set_visible(body_yaw);
+            if (st.left_limit) st.left_limit->set_visible(body_yaw);
+            if (st.right_limit) st.right_limit->set_visible(body_yaw);
         }
     }
 
