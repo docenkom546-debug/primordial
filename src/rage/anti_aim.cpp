@@ -11,6 +11,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <string>
 
@@ -55,6 +56,16 @@ struct AntiAimState {
     float locked_yaw{0.0f};
 
     std::uint32_t jitter_step{0};
+    std::uint32_t builder_phase{0};
+    std::uint32_t builder_delay_counter{0};
+    std::int32_t builder_delay_current{1};
+    std::size_t builder_state{0};
+    std::int32_t builder_delay_mode{0};
+    std::int32_t builder_delay{1};
+    std::int32_t builder_delay_from{1};
+    std::int32_t builder_delay_to{1};
+    bool builder_delay_range{false};
+    std::int32_t builder_delay_direction{1};
     bool prev_send_packet{true};
     bool micro_flip{false};
     float rotate_offset{0.0f};
@@ -93,6 +104,10 @@ AntiAimState g_state{};
 [[nodiscard]] float next_rand_unit() noexcept {
     g_state.rng_state = g_state.rng_state * 1664525u + 1013904223u;
     return static_cast<float>((g_state.rng_state >> 8) & 0xFFFFu) / 65535.0f;
+}
+
+[[nodiscard]] std::string builder_key(std::size_t state, const char* field) {
+    return std::string("aa_s") + std::to_string(state) + "_" + field;
 }
 
 [[nodiscard]] core::Vec3 calc_angle(const core::Vec3& src, const core::Vec3& dst) noexcept {
@@ -666,6 +681,20 @@ bool process_create_move(const AntiAimContext& ctx, sdk::UserCmd* cmd) noexcept 
 
     const core::Vec3 vel = ctx.local.velocity(*ctx.netvars);
     const float speed2d = std::sqrt(vel.x * vel.x + vel.y * vel.y);
+    const std::int32_t local_flags = ctx.local.flags(*ctx.netvars);
+    const bool on_ground = (local_flags & kFlOnGround) != 0;
+    const bool ducking = (local_flags & kFlDucking) != 0;
+    std::size_t raw_state = 1; // Standing
+    if (!on_ground) raw_state = ducking ? 5 : 4;
+    else if (ducking) raw_state = speed2d > 5.0f ? 7 : 6;
+    else if (ctx.slow_walking) raw_state = 3;
+    else if (speed2d > 5.0f) raw_state = 2;
+    const bool fakelag_active = engine::exploits::get_fakelag_fraction() > 0.0f;
+    std::size_t active_state = raw_state;
+    if (fakelag_active && ui::cfg_bool(builder_key(8, "override").c_str())) active_state = 8;
+    if (active_state == 5 && !ui::cfg_bool(builder_key(5, "override").c_str())) active_state = 4;
+    if (active_state == 7 && !ui::cfg_bool(builder_key(7, "override").c_str())) active_state = 6;
+    if (!ui::cfg_bool(builder_key(active_state, "override").c_str())) active_state = 0;
     const bool in_use = (cmd->buttons & kInUse) != 0;
 
     // On IN_USE (E), disable pitch/yaw/rotate/jitter/body-lean AA immediately around camera
@@ -673,6 +702,7 @@ bool process_create_move(const AntiAimContext& ctx, sdk::UserCmd* cmd) noexcept 
     float out_pitch = ctx.camera_angles.x;
     float base_yaw = ctx.camera_angles.y;
     float lean_roll = 0.0f;
+    bool freestanding_active = false;
 
     if (!in_use) {
         update_manual_direction();
@@ -707,8 +737,8 @@ bool process_create_move(const AntiAimContext& ctx, sdk::UserCmd* cmd) noexcept 
 
         const float view_yaw = g_state.lock_active ? g_state.locked_yaw : ctx.camera_angles.y;
         base_yaw = 0.0f;
-        bool freestanding_active = false;
         bool anti_knife_active = false;
+        bool normal_yaw_base = false;
 
         if (find_anti_knife_yaw(ctx, base_yaw)) {
             anti_knife_active = true;
@@ -732,6 +762,7 @@ bool process_create_move(const AntiAimContext& ctx, sdk::UserCmd* cmd) noexcept 
         } else if (find_freestanding_yaw(ctx, view_yaw, base_yaw)) {
             freestanding_active = true;
         } else {
+            normal_yaw_base = true;
             // Yaw Base (k294): 0=None, 1=Viewangle, 2=At Target (Crosshair), 3=At Target (Distance), 4=Velocity
             // Primordial's Viewangle / At Target / Velocity bases default to backwards (+180 deg) at Yaw Add = 0.
             switch (ui::cfg_index("k294", 0)) {
@@ -761,14 +792,75 @@ bool process_create_move(const AntiAimContext& ctx, sdk::UserCmd* cmd) noexcept 
                 base_yaw = 0.0f;
                 break;
             }
-            base_yaw += ui::cfg_float("k295", 0.0f);
+        }
+
+        if (freestanding_active && ui::cfg_bool(builder_key(9, "override").c_str())) {
+            active_state = 9;
+        }
+        if (active_state != g_state.builder_state) {
+            g_state.builder_state = active_state;
+            g_state.builder_phase = 0;
+            g_state.builder_delay_counter = 0;
+            g_state.builder_delay_current = 1;
+        }
+        if (active_state != 0) {
+            g_state.builder_delay_mode = static_cast<std::int32_t>(ui::cfg_index(builder_key(active_state, "delay_mode").c_str(), 0));
+            g_state.builder_delay = std::clamp(static_cast<std::int32_t>(ui::cfg_float(builder_key(active_state, "delay").c_str(), 1.0f)), 1, 16);
+            g_state.builder_delay_range = ui::cfg_bool(builder_key(active_state, "delay_range").c_str());
+            g_state.builder_delay_from = std::clamp(static_cast<std::int32_t>(ui::cfg_float(builder_key(active_state, "delay_from").c_str(), 1.0f)), 1, 16);
+            g_state.builder_delay_to = std::clamp(static_cast<std::int32_t>(ui::cfg_float(builder_key(active_state, "delay_to").c_str(), 1.0f)), 1, 16);
+        }
+        if (normal_yaw_base) {
+            const float yaw_offset = active_state == 0
+                ? ui::cfg_float("k295", 0.0f)
+                : ui::cfg_float(builder_key(active_state, "yaw").c_str(), 0.0f);
+            base_yaw += yaw_offset;
+        }
+
+        const std::uint32_t builder_phase = active_state == 0 ? g_state.jitter_step : g_state.builder_phase;
+        const bool manual_block_jit =
+            (g_state.manual_dir != ManualDir::none) && ui::cfg_bool("k280");
+        const bool auto_block_jit = freestanding_active && ui::cfg_bool("k325");
+        if (active_state != 0) {
+            const bool add_yaw = ui::cfg_bool(builder_key(active_state, "add_yaw").c_str());
+            if (add_yaw) {
+                const char* side = (builder_phase & 1u) ? "yaw_right" : "yaw_left";
+                base_yaw += ui::cfg_float(builder_key(active_state, side).c_str(), 0.0f);
+            }
+            const std::size_t modifier = ui::cfg_index(builder_key(active_state, "modifier").c_str(), 0);
+            const float degree = std::clamp(ui::cfg_float(builder_key(active_state, "degree").c_str(), 0.0f), 0.0f, 180.0f);
+            if (modifier != 0 && !anti_knife_active && !manual_block_jit && !auto_block_jit) {
+                float delta = 0.0f;
+                switch (modifier) {
+                case 1: delta = (builder_phase & 1u) ? degree : -degree; break;
+                case 2: delta = (g_state.latched_rand_unit * 2.0f - 1.0f) * degree; break;
+                case 3: {
+                    static constexpr float kWays[4] = {-1.0f, -0.333333f, 0.333333f, 1.0f};
+                    delta = kWays[builder_phase % 4u] * degree;
+                    break;
+                }
+                case 4: {
+                    const float t = static_cast<float>(builder_phase % 32u) / 16.0f;
+                    const float progress = t <= 1.0f ? t : 2.0f - t;
+                    delta = -degree + (2.0f * degree * progress);
+                    break;
+                }
+                case 5: {
+                    static constexpr float kSkitter[12] = {1.0f, -1.0f, 0.5f, -0.5f, 0.25f, -0.25f,
+                                                            0.75f, -0.75f, 0.0f, 0.5f, -0.5f, 0.0f};
+                    delta = kSkitter[builder_phase % 12u] * degree;
+                    break;
+                }
+                }
+                base_yaw += delta;
+            }
         }
 
         // Rotate (k296 / k297 Range / k298 Speed)
         const bool manual_block_rot =
             (g_state.manual_dir != ManualDir::none) && ui::cfg_bool("k281");
         const bool auto_block_rot = freestanding_active && ui::cfg_bool("k326");
-        if (ui::cfg_bool("k296") && !anti_knife_active && !manual_block_rot && !auto_block_rot) {
+        if (active_state == 0 && ui::cfg_bool("k296") && !anti_knife_active && !manual_block_rot && !auto_block_rot) {
             const float range = std::clamp(ui::cfg_float("k297", 90.0f), 0.0f, 360.0f);
             const float speed = std::clamp(ui::cfg_float("k298", 50.0f), 0.0f, 100.0f);
             if (range > 0.1f && speed > 0.1f) {
@@ -784,10 +876,7 @@ bool process_create_move(const AntiAimContext& ctx, sdk::UserCmd* cmd) noexcept 
         }
 
         // Jitter (k299 Mode: 0=None, 1=Static, 2=Random; k300 Type: Offset/Center/3-Way/5-Way; k301 Add)
-        const bool manual_block_jit =
-            (g_state.manual_dir != ManualDir::none) && ui::cfg_bool("k280");
-        const bool auto_block_jit = freestanding_active && ui::cfg_bool("k325");
-        const std::size_t jit_mode = ui::cfg_index("k299", 0);
+        const std::size_t jit_mode = active_state == 0 ? ui::cfg_index("k299", 0) : 0;
         if (jit_mode != 0 && !anti_knife_active && !manual_block_jit && !auto_block_jit) {
             const float jit_add = ui::cfg_float("k301", 0.0f);
             const std::size_t jit_type = ui::cfg_index("k300", 0);
@@ -853,19 +942,20 @@ bool process_create_move(const AntiAimContext& ctx, sdk::UserCmd* cmd) noexcept 
         g_state.freestand_yaw = std::numeric_limits<float>::max();
     }
 
-    // Resolve active desync stance (Stand / Move / Slow Walk) for side & amount.
-    const char* stance_sfx = "";
-    if (ctx.slow_walking && ui::cfg_bool("k314_slow")) {
-        stance_sfx = "_slow";
-    } else if (speed2d > 5.0f && ui::cfg_bool("k314")) {
-        stance_sfx = "_move";
-    }
-    const auto key_with_sfx = [stance_sfx](const char* prefix) -> std::string {
-        return std::string(prefix) + stance_sfx;
+    const auto state_key = [](std::size_t state, const char* field) -> std::string {
+        if (state == 0) {
+            if (std::strcmp(field, "side") == 0) return "k315";
+            if (std::strcmp(field, "default_side") == 0) return "k316";
+            if (std::strcmp(field, "left") == 0) return "k317";
+            if (std::strcmp(field, "right") == 0) return "k318";
+        }
+        return builder_key(state, field);
     };
-    const std::size_t side_mode = ui::cfg_index(key_with_sfx("k315").c_str(), 0);
+    std::size_t side_mode = ui::cfg_index(state_key(active_state, "side").c_str(), 0);
+    if (active_state != 0 && !ui::cfg_bool(builder_key(active_state, "body_yaw").c_str())) side_mode = 0;
     const std::int32_t default_side =
-        (ui::cfg_index(key_with_sfx("k316").c_str(), 0) == 0) ? -1 : 1;
+        (ui::cfg_index(state_key(active_state, "default_side").c_str(), 0) == 0) ? -1 : 1;
+    const std::uint32_t profile_phase = active_state == 0 ? g_state.jitter_step : g_state.builder_phase;
 
     std::int32_t desync_side = 0;
     switch (side_mode) {
@@ -876,7 +966,7 @@ bool process_create_move(const AntiAimContext& ctx, sdk::UserCmd* cmd) noexcept 
         desync_side = 1;
         break;
     case 3:
-        desync_side = ((g_state.jitter_step & 1u) != 0u) ? 1 : -1;
+        desync_side = ((profile_phase & 1u) != 0u) ? 1 : -1;
         break;
     case 4:
         desync_side = choose_peek_desync_side(ctx, base_yaw, true, default_side);
@@ -885,7 +975,7 @@ bool process_create_move(const AntiAimContext& ctx, sdk::UserCmd* cmd) noexcept 
         desync_side = choose_peek_desync_side(ctx, base_yaw, false, default_side);
         break;
     case 6: // Body Sway
-        desync_side = (std::sin(static_cast<float>(g_state.jitter_step) * 0.2f) >= 0.0f) ? 1 : -1;
+        desync_side = (std::sin(static_cast<float>(profile_phase) * 0.2f) >= 0.0f) ? 1 : -1;
         break;
     case 0:
     default:
@@ -894,6 +984,9 @@ bool process_create_move(const AntiAimContext& ctx, sdk::UserCmd* cmd) noexcept 
     }
 
     if (desync_side != 0) {
+        if (active_state != 0 && ui::cfg_bool(builder_key(active_state, "body_jitter").c_str())) {
+            desync_side = (profile_phase & 1u) ? 1 : -1;
+        }
         if (ui::cfg_key_active("k283")) {
             desync_side = -desync_side;
         }
@@ -906,9 +999,13 @@ bool process_create_move(const AntiAimContext& ctx, sdk::UserCmd* cmd) noexcept 
     }
 
     g_state.desync_side = desync_side;
-    g_state.desync_amount_pct = std::clamp(
-        ui::cfg_float(key_with_sfx(desync_side < 0 ? "k317" : "k318").c_str(), 100.0f),
-        0.0f, 100.0f);
+    float desync_amount = ui::cfg_float(state_key(active_state, desync_side < 0 ? "left" : "right").c_str(), 100.0f);
+    if (active_state != 0 && ui::cfg_bool(builder_key(active_state, "body_yaw").c_str())) {
+        const char* limit = desync_side < 0 ? "left_limit" : "right_limit";
+        const float side_limit = std::clamp(ui::cfg_float(builder_key(active_state, limit).c_str(), 60.0f), 0.0f, 60.0f);
+        desync_amount *= side_limit / 60.0f;
+    }
+    g_state.desync_amount_pct = std::clamp(desync_amount, 0.0f, 100.0f);
 
     cmd->view_angles.x = std::clamp(out_pitch, -89.0f, 89.0f);
     cmd->view_angles.y = normalize_yaw(base_yaw);
@@ -1021,6 +1118,35 @@ void on_post_create_move(const core::Vec3& final_angles, bool send_packet,
     if (send_packet) {
         ++g_state.jitter_step;
         g_state.latched_rand_unit = next_rand_unit();
+        if (g_state.builder_state != 0) {
+            ++g_state.builder_delay_counter;
+            if (g_state.builder_delay_counter >= static_cast<std::uint32_t>(std::max(1, g_state.builder_delay_current))) {
+                g_state.builder_delay_counter = 0;
+                ++g_state.builder_phase;
+                const std::int32_t min_delay = g_state.builder_delay_range
+                    ? std::min(g_state.builder_delay_from, g_state.builder_delay_to) : 1;
+                const std::int32_t max_delay = g_state.builder_delay_range
+                    ? std::max(g_state.builder_delay_from, g_state.builder_delay_to) : g_state.builder_delay;
+                if (g_state.builder_delay_mode == 1) {
+                    const float span = static_cast<float>(std::max(0, max_delay - min_delay + 1));
+                    g_state.builder_delay_current = min_delay + static_cast<std::int32_t>(next_rand_unit() * span);
+                } else if (g_state.builder_delay_mode == 2 && max_delay > min_delay) {
+                    g_state.builder_delay_current += g_state.builder_delay_direction;
+                    if (g_state.builder_delay_current >= max_delay) {
+                        g_state.builder_delay_current = max_delay;
+                        g_state.builder_delay_direction = -1;
+                    } else if (g_state.builder_delay_current <= min_delay) {
+                        g_state.builder_delay_current = min_delay;
+                        g_state.builder_delay_direction = 1;
+                    }
+                } else if (g_state.builder_delay_range) {
+                    g_state.builder_delay_current = (g_state.builder_phase & 1u)
+                        ? g_state.builder_delay_to : g_state.builder_delay_from;
+                } else {
+                    g_state.builder_delay_current = max_delay;
+                }
+            }
+        }
     }
     g_state.prev_send_packet = send_packet;
 }

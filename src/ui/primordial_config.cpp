@@ -332,8 +332,11 @@ private:
     for (const auto& [k, v] : obj) {
         if (iequals(k, label)) return &v;
     }
+    // A missing state-specific value must not pick up a sibling's setting.
+    if (label.find("#aa_s") != std::string_view::npos) return nullptr;
     const std::string_view stripped = strip_hash_suffix(label);
     for (const auto& [k, v] : obj) {
+        if (k.find("#aa_s") != std::string::npos) continue;
         if (iequals(strip_hash_suffix(k), stripped)) return &v;
     }
     return nullptr;
